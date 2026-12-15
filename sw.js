@@ -1,8 +1,7 @@
 // Bleu Gelée · service worker
 // Guarda una copia de la app para que abra aunque la señal esté mala o GitHub no responda.
-const CACHE='bleu-gelee-v2';
-const SHELL=['./','index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png',
- 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js'];
+const CACHE='bleu-gelee-v3';
+const SHELL=['./','index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','supabase.js'];
 
 self.addEventListener('install',e=>{
  self.skipWaiting();
@@ -29,9 +28,6 @@ self.addEventListener('fetch',e=>{
  const url=new URL(req.url);
  if(req.mode==='navigate'){e.respondWith(netFirst(req,'index.html'));return}
  if(url.origin===location.origin){e.respondWith(netFirst(req));return}
- if(url.hostname==='cdn.jsdelivr.net'){
-  e.respondWith(caches.match(req).then(r=>r||fetch(req).then(res=>{if(res.ok){const c=res.clone();caches.open(CACHE).then(x=>x.put(req,c))}return res})));
- }
  // Supabase y lo demás: directo a internet, sin caché.
 });
 
