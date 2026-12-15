@@ -382,7 +382,7 @@ async function boot(){
  if(lgMode==='new')return;
  user=session.user;
  const{data:ok,error}=await sb.rpc('is_allowed');
- if(error&&!navigator.onLine){$('#login').classList.remove('on');mode='local';render();return}
+ if(error){$('#login').classList.remove('on');mode='local';render();return}
  if(!ok){await sb.auth.signOut();user=null;showLogin('Este correo no tiene acceso a Bleu Gelée.');return}
  $('#login').classList.remove('on');
  await load();listen();
