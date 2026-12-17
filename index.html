@@ -133,6 +133,8 @@ input::-webkit-date-and-time-value{text-align:right}
 .bars i{display:block;width:100%;max-width:34px;background:var(--navy);border-radius:5px 5px 2px 2px;min-height:2px}
 .bars i.z{background:var(--line)}
 .bars small{font-size:10.5px;color:var(--sub);height:14px}
+.gnote{font-size:12.5px;color:var(--sub);margin:8px 16px 0;line-height:1.35}
+.tile.gan{background:#1F7A4D;color:#fff}.tile.gan span,.tile.gan small{color:rgba(255,255,255,.8)}
 .hb{padding:11px 16px;display:grid;gap:6px}
 .hb div{display:flex;justify-content:space-between;gap:10px;font-size:15px}
 .hb div span:last-child{color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -285,10 +287,19 @@ const fmtLong=s=>{const d=parse(s);return DIAS[d.getDay()]+' '+d.getDate()+' de 
 const fmtTime=t=>{if(!t)return'';const[h,m]=t.split(':').map(Number);return(h%12||12)+':'+pad(m)+(h<12?' am':' pm')};
 
 const CAT={
- gel:{'Clásico':{'Maracuyá':450,'Berries':400,'Matcha':420,'Chai':430,'Mango':400,'Fresa':400,'Mango con fresa':400},
+ gel:{'Clásico':{'Maracuyá':450,'Berries':400,'Matcha':420,'Chai':420,'Mango':400,'Fresa':400,'Mango con fresa':400},
       'SugarFree':{'Berries':430,'Matcha':450,'Chai':450,'Mango':430,'Fresa':430,'Mango con fresa':430}},
  vas:{'Clásico':{'Berries':400,'Mango':400,'Fresa':400,'Mango con fresa':400,'Maracuyá':460,'Chai':460,'Matcha':460},
       'SugarFree':{'Berries':450,'Mango':450,'Fresa':450,'Mango con fresa':450,'Chai':500,'Matcha':500}}};
+/* Costo de producción estimado por pieza. Fuente: "Costos y ganancias por producto" (dic-2026, provisional).
+   Vasitos Chai y Maracuyá: estimados = vasito base + la misma diferencia de sabor que en la gelatina grande (Chai +40.64, Maracuyá +32), como pasa con Matcha (+11.20).
+   null = costo por calcular: esas piezas no entran en la ganancia. */
+const COSTO={
+ gel:{'Clásico':{'Maracuyá':218.70,'Berries':186.70,'Matcha':197.90,'Chai':227.34,'Mango':186.70,'Fresa':186.70,'Mango con fresa':186.70},
+      'SugarFree':{'Berries':190.70,'Matcha':201.90,'Chai':231.34,'Mango':190.70,'Fresa':190.70,'Mango con fresa':190.70}},
+ vas:{'Clásico':{'Berries':221,'Mango':221,'Fresa':221,'Mango con fresa':221,'Maracuyá':253,'Chai':261.64,'Matcha':232.20},
+      'SugarFree':{'Berries':225,'Mango':225,'Fresa':225,'Mango con fresa':225,'Chai':265.64,'Matcha':236.20}}};
+const costo=i=>{const c=COSTO[i.tipo]?.[i.linea]?.[i.sabor];return c==null?null:+c};
 const FC={'Maracuyá':'#E8B400','Berries':'#8A3D8F','Matcha':'#7FA35A','Chai':'#B07A4C','Mango':'#F29B1D','Fresa':'#E5475C','Mango con fresa':'linear-gradient(135deg,#F29B1D 50%,#E5475C 50%)'};
 const ICON={
  recoge:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
@@ -545,6 +556,12 @@ function vVentas(){
  const fl={},ln={'Clásico':0,'SugarFree':0},tp={gel:0,vas:0},en={recoge:0,ella:0,uber:0};
  os.forEach(o=>{en[o.entrega]=(en[o.entrega]||0)+1;(o.items||[]).forEach(i=>{const v=i.qty*i.precio;fl[i.sabor]=fl[i.sabor]||{q:0,v:0};fl[i.sabor].q+=i.qty;fl[i.sabor].v+=v;ln[i.linea]+=v;tp[i.tipo]+=v})});
  const fla=Object.entries(fl).sort((a,b)=>b[1].v-a[1].v),fmx=Math.max(1,...fla.map(f=>f[1].v));
+ // ganancias estimadas: venta de producto (menos descuento repartido) − costo; envío no cuenta
+ const G={v:0,c:0,sc:0,inf:0,infSc:0,pr:{}};
+ os.forEach(o=>{const sb=sub(o)||1,f=1-Math.min(+o.descuento||0,sub(o))/sb;(o.items||[]).forEach(i=>{const c=costo(i);if(c==null){G.sc+=i.qty;return}
+  const v=i.qty*i.precio*f,cc=i.qty*c,k=i.tipo+'|'+i.linea+'|'+i.sabor;G.v+=v;G.c+=cc;G.pr[k]=G.pr[k]||{...i,q:0,g:0};G.pr[k].q+=i.qty;G.pr[k].g+=v-cc})});
+ inf.forEach(o=>(o.items||[]).forEach(i=>{const c=costo(i);if(c==null)G.infSc+=i.qty;else G.inf+=i.qty*c}));
+ const gb=G.v-G.c,gn=gb-G.inf,gpr=Object.values(G.pr).sort((a,b)=>b.g-a.g),gmx=Math.max(1,...gpr.map(x=>x.g));
  const hb=(l,v,m,txt,fc)=>`<div class="hb"><div><span>${l}</span><span>${txt}</span></div><p><i style="width:${Math.round(v/m*100)}%;${fc?`--fc:${fc}`:''}"></i></p></div>`;
  const sumL=ln['Clásico']+ln['SugarFree']||1,sumT=tp.gel+tp.vas||1,sumE=os.length||1;
  return `<div class="per"><button class="ib" data-pnav="-1" aria-label="Anterior">${ARR(-1)}</button><div class="seg">${[['w','Semana'],['m','Mes'],['y','Año']].map(([k,l])=>`<button data-per="${k}" class="${cur.per===k?'on':''}">${l}</button>`).join('')}</div><button class="ib" data-pnav="1" aria-label="Siguiente">${ARR(1)}</button></div>
@@ -555,6 +572,15 @@ function vVentas(){
  <div class="tile"><span>Ticket promedio</span><b>${money(os.length?tot/os.length:0)}</b></div>
  <div class="tile"><span>Entregados</span><b>${os.filter(o=>o.estado==='entregado').length}<small> / ${os.length}</small></b></div>
  <div class="tile" style="grid-column:1/-1"><span>Influencers · producto regalado</span><b style="color:var(--gold)">${money(infV)}</b><small>${inf.length} pedido${inf.length===1?'':'s'} · ${infP} pieza${infP===1?'':'s'} · no entra en ventas</small></div></div>
+ <div class="hd"><b>Ganancias</b><span>estimadas</span></div>
+ <div class="big"><div class="tile main gan"><span>Ganancia</span><b>${money(gn)}</b><small>${G.v?Math.round(gn/G.v*100)+'% de margen sobre ventas':'Sin ventas con costo en este periodo'}</small></div>
+ <div class="tile"><span>Venta de producto</span><b>${money(G.v)}</b></div>
+ <div class="tile"><span>Costo de producción</span><b style="color:var(--red)">${money(G.c)}</b></div>
+ <div class="tile" style="grid-column:1/-1"><span>Costo de regalos a influencers</span><b style="color:var(--gold)">${money(G.inf)}</b><small>ya restado de la ganancia${G.infSc?' · '+G.infSc+' pieza'+(G.infSc===1?'':'s')+' sin costo registrado':''}</small></div></div>
+ ${G.sc?`<div class="gnote">${G.sc} pieza${G.sc===1?'':'s'} sin costo registrado no entra${G.sc===1?'':'n'} en la ganancia.</div>`:''}
+ <div class="hd"><b>Ganancia por producto</b><span>piezas · $</span></div>
+ <div class="group">${gpr.length?gpr.map(x=>hb(fdot(x.sabor)+' '+(x.tipo==='vas'?'Vasitos ':'')+esc(x.sabor)+`<span class="sf${x.linea==='SugarFree'?'':' cl'}">${x.linea==='SugarFree'?'SF':'CL'}</span>`,Math.max(0,x.g),gmx,x.q+' pz · '+money(x.g),FC[x.sabor])).join(''):'<div class="empty">Sin ventas en este periodo</div>'}</div>
+ <div class="gnote">Costos provisionales por pieza. No incluye mano de obra, servicios, envíos ni comisiones; el cobro de envío tampoco se suma.</div>
  <div class="hd"><b>Cobrado por método</b></div>
  <div class="group">${Object.keys(met).length?Object.entries(met).sort((a,b)=>b[1]-a[1]).map(([m,v])=>hb(esc(m),v,metT,money(v)+' · '+Math.round(v/metT*100)+'%',m==='Efectivo'?'var(--green)':'')).join(''):'<div class="empty">Sin cobros en este periodo</div>'}</div>
  <div class="hd"><b>Ventas por ${cur.per==='y'?'mes':'día'}</b><span>máx. ${money(Math.max(...vals))}</span></div>
